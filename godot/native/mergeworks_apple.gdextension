@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "mergeworks_apple_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+
+ios.debug = "res://addons/apple/mergeworks_apple.xcframework"
+ios.release = "res://addons/apple/mergeworks_apple.xcframework"
+macos.debug = "res://addons/apple/mergeworks_apple.xcframework"

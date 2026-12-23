@@ -1,0 +1,7 @@
+.godot/
+build/
+addons/apple/
+native/build/
+native/gdextension_interface.h.bak
+__pycache__/
+*.new
