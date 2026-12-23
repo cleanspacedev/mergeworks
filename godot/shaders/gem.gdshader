@@ -45,5 +45,5 @@ void fragment() {
 	ALBEDO = col * 0.25;
 	METALLIC = 0.0; SPECULAR = 0.85; ROUGHNESS = 0.06;
 	float f = pow(1.0 - nv, 4.0);
-	EMISSION = body * (0.72 + glow * 0.9) * mix(0.65, 1.0, COLOR.r) + mix(tint, vec3(1.0), 0.6) * f * 0.4;
+	EMISSION = body * (0.55 + glow * 0.9) * mix(0.65, 1.0, COLOR.r) + mix(tint, vec3(1.0), 0.6) * f * 0.4;
 }

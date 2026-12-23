@@ -61,7 +61,7 @@ func _light() -> void:
 	env.ambient_light_energy = 0.75
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = 1.02
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.03

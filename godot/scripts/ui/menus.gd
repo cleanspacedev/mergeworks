@@ -394,8 +394,11 @@ func shop(where := "") -> void:
 	draw.call(draw)
 	var again := func() -> void: draw.call(draw)
 	Store.updated.connect(again)
-	Save.gained.connect(func(_a: Dictionary, _b: String) -> void: again.call(), CONNECT_ONE_SHOT)
-	s.closed.connect(func() -> void: Store.updated.disconnect(again))
+	var more := func(_a: Dictionary, _b: String) -> void: draw.call(draw)
+	Save.gained.connect(more)
+	s.closed.connect(func() -> void:
+		Store.updated.disconnect(again)
+		Save.gained.disconnect(more))
 	_show(s)
 	if where == "tools":
 		await get_tree().process_frame

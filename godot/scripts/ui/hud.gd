@@ -402,7 +402,7 @@ func offer_merge(n: int, tier: int) -> void:
 	_info.visible = tier <= 0
 	if tier > 0:
 		var known: bool = Save.d.found.has(tier) or recipe != null
-		_merge.text = "Merge %d into %s" % [n, "a " + Catalog.relic(tier) if known else "something new"]
+		_merge.text = "Merge %d: %s" % [n, Catalog.relic(tier) if known else "something new"]
 		_merge.icon = load("res://assets/icons/t%02d.png" % tier) if known else null
 		_merge.expand_icon = true
 		_merge.add_theme_constant_override("icon_max_width", 44)
@@ -417,6 +417,10 @@ func toast(text: String, pic := "", c := Kit.INK) -> void:
 	if pic != "":
 		h.add_child(Kit.icon(pic, 32))
 	var l := Kit.label(text, 16, c, false, 800)
+	var room := size.x - 110.0
+	if l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.size(16)).x > room:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # long ones take a second line
+		l.custom_minimum_size.x = room
 	h.add_child(l)
 	p.add_child(h)
 	_toasts.add_child(p)

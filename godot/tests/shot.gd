@@ -37,6 +37,11 @@ func _ready() -> void:
 			"new": g.menus.discovered(17); await snap(s)
 			"lvl": g.menus.leveled(6); await snap(s)
 			"back": Save.d.patron = true; g.menus.welcome_back(); await snap(s)
+			"toast": g.hud.toast("Quick hand gathers neighbors when you hold. It's in the shop.", "i_auto"); await snap(s)
+			"sets":
+				for k in 2:
+					for i in 36: g.board.cell[i] = i + 1 + k * 32
+					g.table.show_board(g.board); g.table.chapter(1 + k * 3); await snap("set%d" % k, 24)
 			"close": g.menus.close_top()
 			_: g.menus.open(s); await snap(s)
 		if not s in ["play", "merge", "deep", "wide", "ultra", "ipad"]:

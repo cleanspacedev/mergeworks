@@ -65,6 +65,7 @@ func _ready() -> void:
 	Store.trouble.connect(func(t: String) -> void: hud.toast(t))
 	Store.restored.connect(func(n: int) -> void: hud.toast("Purchases restored" if n > 0 else "There was nothing to restore"))
 	Cloud.state_changed.connect(_cloud)
+	_fit_window()
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 	begin()
@@ -97,6 +98,19 @@ func begin() -> void:
 	if fresh and int(Save.d.tutorial) >= 99:
 		if int(Save.d.streak) > 1:
 			hud.toast("Day %d in a row" % int(Save.d.streak), "i_heart", Kit.GOLD)
+
+
+## On a computer the window opens phone-shaped, as tall as fits above the taskbar.
+func _fit_window() -> void:
+	var w := get_window()
+	if not OS.has_feature("pc") or w.mode != Window.MODE_WINDOWED or w.size != Vector2i(520, 1040):
+		return
+	var r := DisplayServer.screen_get_usable_rect(w.current_screen)
+	var h := mini(1040, r.size.y - 48)
+	if h > 300 and h < 1040:
+		w.size = Vector2i(h / 2, h)
+	if r.size.y > 0:
+		w.position = r.position + Vector2i((r.size.x - w.size.x) / 2, maxi(36, (r.size.y - w.size.y) / 2))
 
 
 func _resize() -> void:

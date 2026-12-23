@@ -84,7 +84,7 @@ func _ready() -> void:
 	for k in presses:
 		var all := []
 		for b: Node in g.find_children("*", "Button", true, false):
-			if (b as Button).is_visible_in_tree() and not b.disabled and not b.text in ["Quit"]: all.append(b)
+			if (b as Button).is_visible_in_tree() and not b.disabled and b.get_mouse_filter_with_override() != Control.MOUSE_FILTER_IGNORE and not b.text in ["Quit"]: all.append(b)
 		var r := randf()
 		if r < 0.35 and all.size() > 0:
 			var b: Button = all[randi() % all.size()]; b.pressed.emit(); hits += 1
