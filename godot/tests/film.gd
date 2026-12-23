@@ -1,6 +1,9 @@
 extends "res://tests/play.gd"
 ## Plays a short, tidy session for a video:  godot --path . --write-movie /tmp/film.avi --fixed-fps 30 res://tests/film.tscn
-var hand: TextureRect
+var hand: TextureRect; var clock := 0.0; var began := 0
+func _process(d: float) -> void:            # the game's clock follows the film, not the slow recording
+	clock += d; Save.now_override = began + int(clock)
+	if hand and g and g.get("menus"): hand.visible = not g.menus.is_open() or g.recipe == null and find("Play") != null
 func ev(p: Vector2, down: bool) -> void:
 	super(p, down); hand.position = p - Vector2(30, 6); hand.modulate.a = 1.0 if down else 0.75
 func drag(p: Vector2, q: Vector2) -> void:
@@ -19,9 +22,9 @@ func find(t: String) -> Button:
 func five(t: int, cells: Array) -> void:
 	for c: int in cells: g.board.cell[c] = t
 func menu(id: String, secs: float) -> void:
-	g.menus.open(id); hand.visible = false; await wait(secs); g.menus.close_top(); await wait(0.25); hand.visible = true
+	g.menus.open(id); await wait(secs); g.menus.close_top(); await wait(0.25)
 func _ready() -> void:
-	seed(7); Save.d = Save.blank(); Save.d.energy_at = Save.now(); Save.d.tutorial = 99; Save.d.energy = 96; Save.d.gems = 240; Save.d.coins = 1480; Save.d.merges = 90; Save.d.highest = 12; Save.d.found = range(1, 13); Save.d.streak = 4; Save.d.bomb = 1; Save.s.gfx = OS.get_environment("GFX") if OS.has_environment("GFX") else "high"; Gfx.pick(Save.s.gfx)
+	began = int(Time.get_unix_time_from_system()); Save.now_override = began; seed(7); Save.d = Save.blank(); Save.d.energy_at = Save.now(); Save.d.tutorial = 99; Save.d.energy = 96; Save.d.gems = 240; Save.d.coins = 1480; Save.d.merges = 90; Save.d.highest = 12; Save.d.found = range(1, 13); Save.d.streak = 4; Save.d.bomb = 1; Save.s.gfx = OS.get_environment("GFX") if OS.has_environment("GFX") else "high"; Gfx.pick(Save.s.gfx)
 	Save.check_feats(); Save.d.gems = 240
 	var b := Board.new(); b.level = Save.level(); b.rng.seed = 11; b.cell.fill(Board.EMPTY)
 	var plan := [0, 9, 6, 0, 11, 10,  7, 9, 6, 8, 11, 0,  9, 5, 6, 8, 10, 4,  0, 5, 7, 0, 8, 12,  12, 5, 4, 5, 8, 0,  0, 7, 5, 11, 0, 8]
@@ -52,11 +55,13 @@ func _ready() -> void:
 	await menu("shop", 1.6)
 	# later chapters
 	for step: Array in [[34, [30, 31, 32, 33, 34]], [55, [50, 52, 53, 54, 55]], [66, [61, 63, 64, 65, 66]]]:
-		Save.d.highest = step[0]; Save.d.found = range(1, step[0] + 1); g.board.level = 9; var r := RandomNumberGenerator.new(); r.seed = step[0]
+		Save.d.highest = step[0]; Save.d.found = range(1, step[0] + 1); for f in Catalog.FEATS:
+			if not Save.d.feats.has(f[0]): Save.d.feats.append(f[0])
+		g.board.level = 9; var r := RandomNumberGenerator.new(); r.seed = step[0]
 		for i in 36: g.board.cell[i] = step[1][r.randi() % 5] if r.randf() < 0.75 else Board.EMPTY
 		for c: int in [14, 15, 21, 20, 26]: g.board.cell[c] = step[1][3]
 		g.table.show_board(g.board); g.table.chapter(Catalog.chapter(step[0])); g.hud.refresh(); g._rest(); await wait(0.9)
 		await play([14, 15, 21, 20, 26]); await shut2(); await wait(0.3)
 	await wait(0.8); get_tree().quit()
 func shut2() -> void:
-	if g.menus.is_open(): hand.visible = false; await wait(1.2); await shut(); hand.visible = true
+	if g.menus.is_open(): await wait(1.2); await shut()

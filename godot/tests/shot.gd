@@ -17,6 +17,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); pre = a[0]
 	Engine.max_fps = 30; Engine.time_scale = 1.0
 	Save.d = Save.blank(); Save.d.energy_at = Save.now()
+	if a.has("big"): Save.s.big_text = true
 	if a.has("deep"): deep()
 	if a.has("wide"): get_window().size = Vector2i(1280, 760)
 	elif a.has("ipad"): get_window().size = Vector2i(900, 1200)
@@ -25,7 +26,7 @@ func _ready() -> void:
 	g = load("res://scenes/main.tscn").instantiate(); add_child(g)
 	for s in a.slice(1):
 		match s:
-			"deep", "wide", "ipad", "ultra": pass
+			"deep", "wide", "ipad", "ultra", "big": pass
 			"play": await snap("play", 24)
 			"merge":
 				var c: PackedInt32Array = g.board.best_group(); g.picked = c; g._pick_changed(); await snap("picked", 10)
