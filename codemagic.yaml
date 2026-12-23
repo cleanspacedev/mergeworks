@@ -1,0 +1,134 @@
+# MergeWorks: iPhone and iPad build (Godot 4.8 -> Xcode -> TestFlight)
+#
+# Started by hand in Codemagic: Start new build > branch godot-2.0 > this workflow.
+# The game is in the folder godot/. Version 2.0 updates the released app (App Store 1.01, bundle ID
+# com.mergeworks.mergeworks). The Flutter game that 1.01 was built from is untouched beside it.
+#
+# Nothing secret is in this file. It works like NeuroSpark Rush's build and uses the same two things
+# already kept in the Codemagic account's settings:
+#   - App Store Connect API key named `Company`  (Integrations > Developer Portal)
+#   - Apple distribution certificate `Main`      (codemagic.yaml settings > Code signing identities)
+#
+# Codemagic hands out a certificate only together with a stored profile, so ios_signing below asks for
+# Zeroed's, only to get the company's certificate. tools/ios/signing.py then makes this game's own App
+# Store profile, and the game is signed with that one.
+#
+# Team ID, bundle ID, version and minimum iOS are in godot/export_presets.cfg (preset "iOS").
+# The build number is the highest one App Store Connect has, plus one.
+
+workflows:
+  ios-testflight:
+    name: MergeWorks iOS (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    working_directory: godot
+    integrations:
+      app_store_connect: Company
+    environment:
+      # App Store Connect takes only builds made with Xcode 26 or newer.
+      xcode: 26.4
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.zeroedcash.app # brings the certificate; see the note at the top
+      vars:
+        CM_CLONE_DEPTH: 1
+        APP_STORE_APPLE_ID: "6757679243"
+        GODOT_VERSION: 4.8-stable
+        GODOT_TEMPLATES: 4.8.stable
+        GODOT_URL: https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+        GODOT_APP_SHA512: 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
+        GODOT_TPZ_SHA512: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+    cache:
+      cache_paths:
+        - $HOME/godot-ci
+    scripts:
+      - name: Check signing before the long steps
+        script: |
+          # Finds the certificate, checks it is for the team in export_presets.cfg, and makes or
+          # reuses this app's App Store profile.
+          python3 tools/ios/signing.py
+      - name: Pick the build number
+        script: |
+          set -eo pipefail
+          # Highest build of any version, processed or expired, plus one. Never below 20.
+          if latest=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --platform IOS --all-versions); then
+            echo "Highest build number so far: ${latest:-none}"
+          else
+            echo "No earlier build found, starting from 20."
+            latest=0
+          fi
+          latest=${latest%%.*}
+          next=$(( ${latest:-0} + 1 ))
+          [ "$next" -ge 20 ] || next=20
+          echo "This build: $next"
+          echo "BUILD_NUMBER=$next" >> "$CM_ENV"
+      - name: Get Godot and its iOS template
+        script: |
+          set -eo pipefail
+          dir="$HOME/godot-ci/$GODOT_VERSION"
+          mkdir -p "$dir"
+          if [ ! -d "$dir/Godot.app" ] || [ ! -f "$dir/ios.zip" ]; then
+            work=$(mktemp -d)
+            curl -fsSL --retry 5 -o "$work/godot.zip" "$GODOT_URL/Godot_v${GODOT_VERSION}_macos.arm64.zip"
+            curl -fsSL --retry 5 -o "$work/templates.tpz" "$GODOT_URL/Godot_v${GODOT_VERSION}_export_templates.tpz"
+            echo "$GODOT_APP_SHA512  $work/godot.zip" | shasum -a 512 -c -
+            echo "$GODOT_TPZ_SHA512  $work/templates.tpz" | shasum -a 512 -c -
+            ditto -x -k "$work/godot.zip" "$dir"
+            unzip -qoj "$work/templates.tpz" templates/ios.zip -d "$dir"
+            rm -rf "$work"
+          fi
+          templates="$HOME/Library/Application Support/Godot/export_templates/$GODOT_TEMPLATES"
+          mkdir -p "$templates"
+          cp "$dir/ios.zip" "$templates/ios.zip"
+          printf '%s' "$GODOT_TEMPLATES" > "$templates/version.txt"
+          echo "GODOT=$dir/Godot.app/Contents/MacOS/Godot" >> "$CM_ENV"
+          "$dir/Godot.app/Contents/MacOS/Godot" --version
+      - name: Build the iPhone add-on
+        script: |
+          # Purchases, Game Center, vibration, and reading 1.0's sign-in from the keychain.
+          bash native/build_ios.sh 17.0
+      - name: Import the models and textures
+        script: |
+          set -eo pipefail
+          "$GODOT" --headless --path . --import 2>&1 | tee /tmp/godot-import.log | tail -40
+          # Godot carries on after a broken script; a build made from it would not run.
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log; then
+            echo "A game script is broken (above), so the build stops here." >&2
+            exit 1
+          fi
+      - name: Make the Xcode project
+        script: |
+          set -eo pipefail
+          mkdir -p build/ios
+          "$GODOT" --headless --path . --export-release iOS build/ios/MergeWorks.ipa 2>&1 \
+            | tee /tmp/godot-export.log | grep -vE "^(READ|ADDING|Creating)" | tail -40
+          test -d build/ios/MergeWorks.xcodeproj
+          test -s build/ios/MergeWorks.pck
+          python3 tools/ios/prepare.py build/ios --build-number "$BUILD_NUMBER"
+      - name: Use the App Store profile
+        script: |
+          xcode-project use-profiles --project build/ios/MergeWorks.xcodeproj --archive-method app-store
+      - name: Build and sign
+        script: |
+          if ! xcode-project build-ipa \
+            --project build/ios/MergeWorks.xcodeproj \
+            --scheme MergeWorks \
+            --config Release \
+            --ipa-directory build/ios/ipa; then
+            echo "===== errors from Xcode (the whole log is in the artifacts) ====="
+            grep -hE "error:|Undefined symbol|ARCHIVE FAILED|EXPORT FAILED" /tmp/xcodebuild_logs/*.log | sort | uniq -c | sort -rn | head -60
+            exit 65
+          fi
+          ls -lh build/ios/ipa
+    artifacts:
+      - godot/build/ios/ipa/*.ipa
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - /tmp/godot-*.log
+    publishing:
+      app_store_connect:
+        # Uploads to TestFlight for your own (internal) testers. It does not send anything to
+        # Apple's review and does not change what is live on the App Store.
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

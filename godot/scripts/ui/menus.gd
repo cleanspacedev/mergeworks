@@ -154,7 +154,7 @@ func relic_card(t: int) -> void:
 	var p := Kit.para(Catalog.about(t), 18, Kit.INK)
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.add(p)
-	var q := Kit.para("Tier %d. %s" % [t, "Three of these make a %s." % Catalog.relic(t + 1) if t < Catalog.TIERS and Save.d.found.has(t + 1) else ("Three of these make something new." if t < Catalog.TIERS else "There is nothing beyond it.")])
+	var q := Kit.para("Tier %d. %s" % [t, "Three of these make the next one: %s." % Catalog.relic(t + 1) if t < Catalog.TIERS and Save.d.found.has(t + 1) else ("Three of these make something new." if t < Catalog.TIERS else "There is nothing beyond it.")])
 	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.add(q)
 	_show(s)
@@ -560,7 +560,7 @@ func recipe_intro() -> void:
 	var r := Recipe.today(Save.today())
 	var s := Sheet.new("Today's recipe", false, "i_calendar")
 	s.add(Turning.new(r.goal, 170))
-	var p := Kit.para("Make a %s within %d merges" % [Catalog.relic(r.goal), r.limit], 20, Kit.GOLD)
+	var p := Kit.para("Make: %s, within %d merges" % [Catalog.relic(r.goal), r.limit], 20, Kit.GOLD)
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.add(p)
 	var d := Kit.para("A table of its own, the same for everyone today. It costs no energy, you see what comes next, and it can always be won.", 15)
@@ -582,7 +582,9 @@ func recipe_intro() -> void:
 
 func recipe_end(won: bool, first: bool) -> void:
 	var s := Sheet.new("Recipe complete" if won else "So close", false, "i_calendar")
-	s.can_close = false
+	s.closed.connect(func() -> void:             # however it's closed, the finished recipe goes away
+		if g.recipe:
+			g.leave_recipe())
 	if won:
 		s.add(Turning.new(g.recipe.goal, 180))
 		var p := Kit.para("%s, with %d merges to spare." % [Catalog.relic(g.recipe.goal), g.recipe.merges_left()] if g.recipe.merges_left() != 0 else "%s, with the very last merge." % Catalog.relic(g.recipe.goal), 18, Kit.INK)
@@ -599,8 +601,7 @@ func recipe_end(won: bool, first: bool) -> void:
 			s.close()
 			g.again_recipe()))
 	s.add(Kit.button("Back to my workshop", "gold" if won else "violet", func() -> void:
-		s.close()
-		g.leave_recipe()))
+		s.close()))
 	_show(s)
 
 
@@ -672,7 +673,7 @@ func settings() -> void:
 				g.hud.refresh()
 				g.hud._over.queue_redraw()
 				me.call(me), 16)
-			b.custom_minimum_size = Vector2(76, 46)
+			b.custom_minimum_size = Vector2(76, 50)
 			h.add_child(b)
 			s.add(h)
 		s.add(Kit.label("Your game", 20, Kit.GOLD, true))

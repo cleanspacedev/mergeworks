@@ -5,9 +5,12 @@ extends RefCounted
 ## A cautious helper plays the table first, and the limit is what the helper needed plus a few, so it can always be won.
 
 const SPARE := 3
+const SHORTEST := 8
+const LONGEST := 24
 
 var board := Board.new()
 var day := 0
+var deal := 0                         # which deal of the day this is; see today()
 var goal := 7
 var limit := 20
 var used := 0
@@ -19,17 +22,21 @@ var won := false
 static func today(d: int) -> Recipe:
 	var r := Recipe.new()
 	r.day = d
-	r.goal = 6 + (d % 7) / 3 + (1 if d % 7 == 6 else 0)       # 6, 6, 6, 7, 7, 7, 9
-	r._deal()
-	var n := r._play_through()
-	r._deal()
-	r.limit = n + SPARE
+	r.goal = 6 + d % 2
+	while true:                      # deal again until the helper wins in a sensible number of merges
+		r._deal()
+		var n := r._play_through()
+		if (r.won and n >= SHORTEST and n <= LONGEST) or r.deal > 60:
+			r._deal()
+			r.limit = n + SPARE
+			return r
+		r.deal += 1
 	return r
 
 
 func _deal() -> void:
 	board = Board.new()
-	board.rng.seed = hash("mergeworks %d" % day)
+	board.rng.seed = hash("mergeworks %d %d" % [day, deal])
 	queue.clear()
 	for i in 400:
 		var p := board.rng.randf()
@@ -71,31 +78,35 @@ func merge(cells: PackedInt32Array, to: int) -> int:
 	return t
 
 
-## The helper: gathers three of the lowest tier that has three. Returns how many merges it took.
+## The helper: fives before threes, the highest tier first. Makes one merge; false when it can't.
+func help() -> bool:
+	for need in [5, 3]:
+		for t in range(goal - 1, 0, -1):
+			if board.cell.count(t) < need or t + (need - 1) / 2 > goal:
+				continue
+			var g := PackedInt32Array()
+			for i in Board.CELLS:
+				if board.cell[i] == t and g.size() < need:
+					g.append(i)
+			merge(g, g[0])            # dragging brings them together, so where they lie doesn't matter
+			return true
+	return false
+
+
 func _play_through() -> int:
-	while not won and used < 90:
-		var pick := 0
-		for t in range(1, goal):
-			if board.cell.count(t) >= 3:
-				pick = t
-				break
-		if pick == 0:
-			break
-		var g := PackedInt32Array()
-		for i in Board.CELLS:
-			if board.cell[i] == pick and g.size() < 3:
-				g.append(i)
-		merge(g, g[0])                    # dragging brings any three together, so where they lie doesn't matter
+	while not won and used <= LONGEST and help():
+		pass
 	return used
 
 
 func pack() -> Dictionary:
-	return {"day": day, "goal": goal, "limit": limit, "used": used, "drawn": drawn, "won": won, "cell": Array(board.cell), "rng": str(board.rng.state)}
+	return {"day": day, "deal": deal, "goal": goal, "limit": limit, "used": used, "drawn": drawn, "won": won, "cell": Array(board.cell), "rng": str(board.rng.state)}
 
 
 static func unpack(d: Dictionary) -> Recipe:
 	var r := Recipe.new()
 	r.day = int(d.day)
+	r.deal = int(d.get("deal", 0))
 	r._deal()
 	r.goal = int(d.goal)
 	r.limit = int(d.limit)

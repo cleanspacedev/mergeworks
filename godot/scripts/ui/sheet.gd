@@ -22,7 +22,7 @@ func _init(title: String, tall := false, pic := "") -> void:
 		if e is InputEventMouseButton and e.pressed and can_close:
 			close())
 	add_child(_dim)
-	panel.add_theme_stylebox_override("panel", Kit.box("panel", Vector4(18, 14, 18, 18), 40))
+	panel.add_theme_stylebox_override("panel", Kit.box("panel", Vector4(20, 14, 11, 18), 40))
 	add_child(panel)
 	var v := Kit.vbox(10)
 	panel.add_child(v)
@@ -33,7 +33,9 @@ func _init(title: String, tall := false, pic := "") -> void:
 		_title = Kit.label(title, 27, Kit.GOLD, true)
 		h.add_child(Kit.grow(_title))
 		_title.clip_text = true
-		var x := Kit.button("", "slot", close)
+		var x := Kit.button("", "slot", func() -> void:
+			if can_close:
+				close())
 		x.custom_minimum_size = Vector2(46, 46)
 		x.draw.connect(func() -> void:
 			var c := x.size / 2 - Vector2(0, 2)
@@ -48,7 +50,12 @@ func _init(title: String, tall := false, pic := "") -> void:
 	v.add_child(scroll)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.mouse_filter = Control.MOUSE_FILTER_PASS
-	scroll.add_child(body)
+	var m := MarginContainer.new()        # room for the scroll bar beside the contents
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.mouse_filter = Control.MOUSE_FILTER_PASS
+	m.add_theme_constant_override("margin_right", 11)
+	m.add_child(body)
+	scroll.add_child(m)
 
 
 func _ready() -> void:
@@ -88,6 +95,7 @@ func close() -> void:
 	if is_queued_for_deletion():
 		return
 	closed.emit()
+	panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED     # no second press while it fades
 	var t := create_tween()
 	t.tween_property(self, "modulate:a", 0.0, 0.1)
 	t.tween_callback(queue_free)

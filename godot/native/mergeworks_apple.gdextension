@@ -7,4 +7,3 @@ compatibility_minimum = "4.4"
 
 ios.debug = "res://addons/apple/mergeworks_apple.xcframework"
 ios.release = "res://addons/apple/mergeworks_apple.xcframework"
-macos.debug = "res://addons/apple/mergeworks_apple.xcframework"

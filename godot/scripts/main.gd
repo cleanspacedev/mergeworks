@@ -15,6 +15,7 @@ var _down := -1
 var _down_at := Vector2.ZERO
 var _down_t := 0.0
 var _mode := ""                        # "", chain, carry, held
+var _went := false                     # a carried relic has been right over another square
 var _over_cell := -1
 var _busy := 0.0
 var _idle := 0.0
@@ -165,6 +166,7 @@ func _move(at: Vector2) -> void:
 				_pick_changed()
 			else:
 				_mode = "carry"
+				_went = false
 				_unpick()
 				var r: RelicView = table.relics.get(_down)
 				if r:
@@ -173,8 +175,9 @@ func _move(at: Vector2) -> void:
 				Apple.tap()
 	if _mode == "chain" and c >= 0:
 		if picked.size() > 1 and c == picked[picked.size() - 2]:
-			picked.remove_at(picked.size() - 1)      # going back undoes the last one
-			_pick_changed()
+			if table.centered(at, c):                # going right back undoes the last one; cutting a corner doesn't
+				picked.remove_at(picked.size() - 1)
+				_pick_changed()
 		elif not picked.has(c) and _joins(picked, c):
 			picked.append(c)
 			_pick_changed()
@@ -182,6 +185,16 @@ func _move(at: Vector2) -> void:
 			Apple.tap()
 	elif _mode == "carry":
 		var r: RelicView = table.relics.get(_down)
+		if c >= 0 and c != _down and not _went:
+			if Board.touching(c, _down) and _joins(PackedInt32Array([_down]), c):
+				if r:                                    # it only cut a corner on the way to one that matches
+					r.carried = false
+					r.home = Table.spot(_down)
+				_mode = "chain"
+				picked = PackedInt32Array([_down, c])
+				_pick_changed()
+				return
+			_went = table.centered(at, c)
 		if r:
 			var p := table.on_plane(at, 0.9)
 			r.home = Vector3(p.x, 0, p.z + 0.1)
@@ -461,12 +474,10 @@ func use_tool(id: String) -> void:
 				Save.d.shuffle_day = Save.today()
 			elif not Save.spend("coins", Catalog.COST.shuffle):
 				return
-			var before := board.cell.duplicate()
 			var where := board.shuffle()
 			_after_tool("use")
 			_busy = 0.7
 			table.reseat(where, board)
-			assert(before.size() == Board.CELLS)
 		"power":
 			if Save.spend("coins", Catalog.COST.power):
 				Save.d.power = int(Save.d.power) + 1
@@ -526,7 +537,8 @@ func _aim(c: int) -> void:
 			get_tree().create_timer(0.45).timeout.connect(func() -> void:
 				board._populate()
 				board.ensure()
-				table.sync(board, c)
+				if recipe == null:
+					table.sync(board, c)
 				_keep())
 			_busy = 0.6
 			Apple.tap("heavy")

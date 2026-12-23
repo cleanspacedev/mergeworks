@@ -8,6 +8,7 @@ const TILT := 67.0                     # how steeply the camera looks down
 const FOV := 24.0
 
 var cam := Camera3D.new()
+var _round := 0                        # goes up when another table is shown
 var relics := {}                       # cell -> RelicView
 var tiles: Array[MeshInstance3D] = []
 var env := Environment.new()
@@ -313,8 +314,11 @@ func pick(at: Vector2, h := 0.0) -> int:
 
 
 func on_plane(at: Vector2, h := 0.0) -> Vector3:
-	var o := cam.project_ray_origin(at)
-	var d := cam.project_ray_normal(at)
+	# project_ray_* ignores a shifted frustum, so the finger would land a row off; the full projection is right
+	var v := at / cam.get_viewport().get_visible_rect().size * 2.0 - Vector2.ONE
+	var q := cam.get_camera_projection().inverse() * Vector4(v.x, -v.y, 0.0, 1.0)
+	var o := cam.global_position
+	var d := cam.global_basis * (Vector3(q.x, q.y, q.z) / q.w)
 	return o + d * ((h - o.y) / d.y)
 
 
@@ -335,12 +339,17 @@ func touch(at: Vector2) -> int:
 	return best if best >= 0 else a
 
 
+func centered(at: Vector2, c: int) -> bool:
+	return screen_of(c, 0.3 if relics.has(c) else 0.0).distance_to(at) < 0.3 * screen_of(0, 0.0).distance_to(screen_of(1, 0.0))
+
+
 func screen_of(i: int, h := 0.45) -> Vector2:
 	return cam.unproject_position(spot(i) + Vector3(0, h, 0))
 
 
 # ------------------------------------------------------------------ showing the board
 func show_board(b: Board) -> void:
+	_round += 1
 	for c: int in relics:
 		(relics[c] as Node).queue_free()
 	relics.clear()
@@ -390,7 +399,7 @@ func _fly_in(r: RelicView, i: int, origin: int, wait: float) -> void:
 	var to := spot(i) + Vector3(0, RelicView.HOVER, 0)
 	var from := (spot(origin) + Vector3(0, 0.7, 0)) if origin >= 0 else to + Vector3(0, 1.6, 0)
 	r.position = from
-	var tw := create_tween()
+	var tw := r.create_tween()
 	tw.tween_interval(wait)
 	tw.tween_method(func(k: float) -> void:
 		if is_instance_valid(r):
@@ -418,7 +427,7 @@ func merge(cells: PackedInt32Array, to: int, tier: int) -> void:
 		r.picked = true
 		var from := r.position
 		var side := (goal - from).cross(Vector3.UP) * 0.55
-		var tw := create_tween()
+		var tw := r.create_tween()
 		tw.tween_method(func(k: float) -> void:
 			if is_instance_valid(r):
 				r.position = from.lerp(goal, k) + (Vector3(0, sin(k * PI) * 0.7, 0) + side * sin(k * PI) if not quick else Vector3.ZERO)
@@ -426,7 +435,7 @@ func merge(cells: PackedInt32Array, to: int, tier: int) -> void:
 		tw.tween_callback(r.queue_free)
 	var n := _new(to, tier)
 	n.pop = 0.0
-	var tw := create_tween()
+	var tw := n.create_tween()
 	tw.tween_interval(0.22)
 	tw.tween_callback(func() -> void:
 		flash(to, c, 1.0 + 0.16 * (cells.size() - 3))
@@ -458,7 +467,7 @@ func reseat(where: Dictionary, b: Board) -> void:
 		r.free_ = true
 		var from := r.position
 		var goal := r.home + Vector3(0, RelicView.HOVER, 0)
-		var tw := create_tween()
+		var tw := r.create_tween()
 		tw.tween_interval(randf() * 0.14)
 		tw.tween_method(func(k: float) -> void:
 			if is_instance_valid(r):
@@ -469,7 +478,10 @@ func reseat(where: Dictionary, b: Board) -> void:
 				r.free_ = false)
 	var t2 := create_tween()
 	t2.tween_interval(0.75)
-	t2.tween_callback(sync.bind(b))
+	var now := _round
+	t2.tween_callback(func() -> void:
+		if now == _round:                    # not when another table was opened meanwhile
+			sync(b))
 
 
 func blow(i: int, gone: PackedInt32Array, big := true) -> void:
@@ -480,7 +492,7 @@ func blow(i: int, gone: PackedInt32Array, big := true) -> void:
 			r.free_ = true
 			var from := r.position
 			var out := (from - spot(i)).normalized() * 1.6 if big and c != i else Vector3.ZERO
-			var tw := create_tween()
+			var tw := r.create_tween()
 			tw.tween_method(func(k: float) -> void:
 				if is_instance_valid(r):
 					r.position = from + out * k + Vector3(0, k * 1.2, 0)

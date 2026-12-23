@@ -165,20 +165,20 @@ func refill(around: int) -> void:
 				local.append(n)
 		_shuffle(local)
 		for i in mini(want, local.size()):
-			if count() < CELLS - 3:         # keep room to move things around
+			if count() < 30:                # keep room to move things around
 				_put(local[i], ambient())
 	_populate()
 	ensure()
 
 
 func target() -> int:
-	return clampi(18 + (level - 1) * 4, 18, 32)
+	return clampi(18 + (level - 1) * 4, 18, 30)
 
 
 func _populate() -> void:
 	_fill(target() - count())
 	var l := lowest()
-	_match(l, 3 - cell.count(l))
+	_match(l, mini(3 - cell.count(l), CELLS - 4 - count()))
 
 
 ## New relics: tiers 1 to 4 for beginners, later one to four below the best one on the table.
@@ -233,7 +233,7 @@ func ensure() -> void:
 			if cell[n] == t or cell[n] == Catalog.WILD:
 				c = 0.0
 			elif cell[n] == EMPTY:
-				c = 1.0
+				c = 1.0 if count() < CELLS - 5 else 2.2
 			elif fresh.has(n):
 				c = 1.6
 			elif cell[n] < t:
