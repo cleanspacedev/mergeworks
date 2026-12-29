@@ -80,6 +80,12 @@ const BOARDS := {"merges": GC + "leaderboard.total_merges", "highest": GC + "lea
 const GC_FEATS := {"first": GC + "achievement.first_merge", "tier5": GC + "achievement.reach_tier_5", "tier10": GC + "achievement.reach_tier_10", "tier15": GC + "achievement.reach_tier_15", "level5": GC + "achievement.reach_level_5", "level10": GC + "achievement.reach_level_10"}
 
 
+## A second spin costs gems, and gems can be bought. European ratings call that a paid random item and
+## give the game a 16, so on Google Play the wheel is one free spin a day.
+static func paid_spins() -> bool:
+	return OS.get_name() != "Android"
+
+
 static func relic(t: int) -> String:
 	return RELICS[clampi(t, 1, TIERS) - 1][0]
 

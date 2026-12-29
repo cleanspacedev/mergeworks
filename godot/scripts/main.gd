@@ -725,4 +725,12 @@ func _notification(what: int) -> void:
 		if Save.check_in() and recipe and recipe.day != Save.today():
 			leave_recipe()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
-		menus.close_top()
+		if menus.is_open():                          # Android's back button: one step back, and out from the workshop
+			menus.close_top()
+		elif armed != "":
+			_disarm()
+		elif recipe:
+			menus.recipe_intro()
+		else:
+			Save.flush()
+			get_tree().quit()

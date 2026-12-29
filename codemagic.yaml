@@ -1,4 +1,6 @@
-# MergeWorks: iPhone and iPad build (Godot 4.8 -> Xcode -> TestFlight)
+# MergeWorks: the iPhone and iPad build (TestFlight), and below it the two Android builds.
+#
+# iPhone and iPad (Godot 4.8 -> Xcode -> TestFlight)
 #
 # Started by hand in Codemagic: Start new build > branch godot-2.0 > this workflow.
 # The game is in the folder godot/. Version 2.0 updates the released app (App Store 1.01, bundle ID
@@ -132,3 +134,53 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  # ---------------------------------------------------------------- Android
+  # Neither of these sends anything to Google. Each leaves a file on the build's page to download.
+  # The steps are in godot/tools/android/build.sh.
+
+  android-test:
+    name: MergeWorks Android test app (APK)
+    # Installs on a phone by hand, beside the real game: it calls itself MergeWorks Test. Needs no key.
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: godot
+    environment: &android_environment
+      java: 17
+      vars:
+        CM_CLONE_DEPTH: 1
+        GODOT_CACHE: /Users/builder/godot-ci-android
+    cache: &android_cache
+      cache_paths:
+        - /Users/builder/godot-ci-android
+    scripts:
+      - name: Build the test app
+        script: |
+          export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+          bash tools/android/build.sh test
+    artifacts: &android_artifacts
+      - godot/build/android/*.apk
+      - godot/build/android/*.aab
+      - godot/build/android/*.log
+      - build/android/*.apk
+      - build/android/*.aab
+      - build/android/*.log
+
+  android-play:
+    name: MergeWorks Android for Google Play (AAB)
+    # Signed with the upload key kept in Codemagic: codemagic.yaml settings > Code signing identities >
+    # Android keystores, reference name mergeworks_upload. The key itself is never in this repository.
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: godot
+    environment:
+      <<: *android_environment
+      android_signing:
+        - mergeworks_upload
+    cache: *android_cache
+    scripts:
+      - name: Build for Google Play
+        script: |
+          export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+          bash tools/android/build.sh play
+    artifacts: *android_artifacts

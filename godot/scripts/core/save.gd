@@ -392,7 +392,7 @@ func spin_free() -> bool:
 func spin(roll := -1.0) -> int:
 	if spin_free():
 		d.spin_day = today()
-	elif not spend("gems", Catalog.SPIN_GEMS):
+	elif not Catalog.paid_spins() or not spend("gems", Catalog.SPIN_GEMS):
 		return -1
 	var r := (randf() if roll < 0.0 else roll) * 100.0
 	var i := 0

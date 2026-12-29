@@ -1,6 +1,7 @@
 .godot/
 build/
 addons/apple/
+/android/
 native/build/
 native/gdextension_interface.h.bak
 __pycache__/

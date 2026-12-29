@@ -1,0 +1,57 @@
+# Builds the Android version and plays it on a pretend phone, whenever the game changes on godot-2.0.
+# It uses no keys and publishes nothing. The builds for Google Play come from Codemagic (codemagic.yaml).
+name: Android check
+
+on:
+  push:
+    branches: [godot-2.0]
+    paths: ["godot/**", ".github/workflows/android-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-check
+  cancel-in-progress: true
+
+jobs:
+  build-and-play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-ci
+          key: godot-4.8-stable-android
+      - name: Build the test app
+        working-directory: godot
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          bash tools/android/build.sh test
+      - name: Build the Google Play file with a throwaway key
+        working-directory: godot
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          export CM_KEYSTORE_PATH=$RUNNER_TEMP/k.jks CM_KEYSTORE_PASSWORD=throwaway CM_KEY_PASSWORD=throwaway CM_KEY_ALIAS=upload
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$CM_KEYSTORE_PATH" -storetype JKS -storepass throwaway -keypass throwaway -alias upload -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Throwaway"
+          bash tools/android/build.sh play
+      - name: Play it on a pretend phone
+        working-directory: godot
+        run: bash tools/android/emulator.sh build/android/MergeWorks-test.apk build/android/pictures
+      - name: What happened, in the log
+        if: always()
+        working-directory: godot
+        run: |
+          tail -40 build/android/export.log || true
+          ls -la build/android build/android/pictures || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            godot/build/android/*.apk
+            godot/build/android/*.log
+            godot/build/android/pictures
+          retention-days: 7

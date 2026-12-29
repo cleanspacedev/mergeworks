@@ -1,8 +1,8 @@
 extends Node
 ## Buying with real money.
 ##
-## A purchase is only marked finished with Apple after its gems are in the save on the phone. Until
-## then Apple keeps it and sends it again at every start, so one that ends late (a password, a new
+## A purchase is only marked finished with Apple or Google after its gems are in the save on the phone.
+## Until then the store keeps it and sends it again at every start, so one that ends late (a password, a new
 ## card, a parent's yes) or after a crash is still delivered, and never twice.
 ##
 ## On a computer there is no store: the test build hands things out for free and says so.
@@ -34,6 +34,11 @@ func load_products() -> void:
 	Apple.send("products", {"ids": Catalog.PACKS.map(func(p: Dictionary) -> String: return p.id)})
 
 
+## What players know the store as.
+func shop_name() -> String:
+	return "Google Play" if OS.get_name() == "Android" else "The App Store"
+
+
 func price(id: String) -> String:
 	return prices.get(id, "")
 
@@ -49,7 +54,7 @@ func buy(id: String) -> void:
 		deliver("test-%d-%d" % [Time.get_ticks_usec(), randi()], id)
 		updated.emit()
 	elif not prices.has(id):
-		trouble.emit("The App Store isn't answering. Nothing was charged.")
+		trouble.emit("%s isn't answering. Nothing was charged." % shop_name())
 		load_products()
 	else:
 		busy = id
@@ -67,7 +72,7 @@ func restore() -> void:
 		Apple.send("restore")
 
 
-## Puts what was bought into the save. False means the save couldn't be written: don't finish, Apple will send it again.
+## Puts what was bought into the save. False means the save couldn't be written: don't finish, the store will send it again.
 func deliver(tx: String, id: String) -> bool:
 	if Save.d.receipts.has(tx):
 		return true
@@ -76,7 +81,7 @@ func deliver(tx: String, id: String) -> bool:
 		if p.id == id:
 			what = {"gems": int(p.gems)} if p.has("gems") else {"energy": int(p.energy)}
 	if id != Catalog.REMOVE_ADS and what.is_empty():
-		return false                       # something this version doesn't know: leave it with Apple
+		return false                       # something this version doesn't know: leave it with the store
 	var before: Dictionary = Save.d.duplicate(true)
 	if id == Catalog.REMOVE_ADS:
 		Save.d.patron = true

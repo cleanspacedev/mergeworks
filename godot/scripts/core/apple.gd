@@ -1,6 +1,7 @@
 extends Node
-## The way to Apple's own services: the App Store, Game Center, the keychain and the finer taps.
-## On iPhone the small add-on in native/ answers. Anywhere else nothing does, and the game carries on.
+## The way to the phone's own services. On iPhone the add-on in native/ answers: the App Store, Game
+## Center, the keychain and the finer taps. On Android native/android/ does: Google Play buying and the
+## taps. Anywhere else nothing answers, and the game carries on.
 ## Messages go both ways as JSON.
 
 signal event(e: Dictionary)
@@ -13,10 +14,17 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if ClassDB.class_exists("MWApple"):
 		_n = ClassDB.instantiate("MWApple")
+	elif Engine.has_singleton("MWAndroid"):
+		_n = Engine.get_singleton("MWAndroid")
 
 
 func here() -> bool:
 	return _n != null
+
+
+## Game Center. Android has no scoreboards yet: they need a Play Games project first.
+func games() -> bool:
+	return _n != null and OS.get_name() != "Android"
 
 
 func send(what: String, more := {}) -> void:
@@ -69,11 +77,12 @@ func tap(kind := "light") -> void:
 
 # ------------------------------------------------------------------ Game Center
 func start_games() -> void:
-	send("gc_auth")
+	if games():
+		send("gc_auth")
 
 
 func report() -> void:
-	if _n == null:
+	if not games():
 		return
 	var d: Dictionary = Save.d
 	for k: String in Catalog.BOARDS:

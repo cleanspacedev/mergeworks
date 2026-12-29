@@ -33,8 +33,12 @@ var _again := -1.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_cfg = JSON.parse_string(FileAccess.get_file_as_string("res://config/firebase.json"))
-	enabled = OS.get_name() == "iOS"       # test builds on a computer never touch the live data
+	# iPhone only. Test builds on a computer never touch the live data. On Android the key to an online
+	# copy would live and die with the phone's save, so it could never bring one back: Android's own
+	# backup does that instead (tools/android/prepare.py), and the game sends nothing.
+	enabled = OS.get_name() == "iOS"
+	if FileAccess.file_exists("res://config/firebase.json"):
+		_cfg = JSON.parse_string(FileAccess.get_file_as_string("res://config/firebase.json"))
 	prefs_file = Legacy.settings_file()
 
 

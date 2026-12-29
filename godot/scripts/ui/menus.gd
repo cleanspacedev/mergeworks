@@ -265,7 +265,7 @@ func quests() -> void:
 				row.add_child(w)
 			c.add_child(row)
 			s.add(c)
-		if Apple.here():
+		if Apple.games():
 			s.add(Kit.button("Game Center", "violet", Apple.show_games))
 	draw.call(draw)
 	_show(s)
@@ -339,7 +339,7 @@ func shop(where := "") -> void:
 		if Store.testing:
 			s.add(Kit.para("Test build: purchases are free here and no money moves.", 14, Kit.GOOD))
 		elif not Store.ready_:
-			s.add(Kit.para("The App Store isn't answering right now, so buying is off.", 14, Kit.BAD))
+			s.add(Kit.para("%s isn't answering right now, so buying is off." % Store.shop_name(), 14, Kit.BAD))
 		for kind: Array in [["gems", "Gems"], ["energy", "Energy"]]:
 			s.add(Kit.label(kind[1], 20, Kit.GOLD, true))
 			var h := Kit.hbox(8)
@@ -503,6 +503,11 @@ func spin() -> void:
 	o.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.add(o)
 	var fresh := func() -> void:
+		if not Save.spin_free() and not Catalog.paid_spins():
+			b.text = "Next free spin in %s" % Kit.clock(Save.secs_to_midnight())
+			b.icon = null
+			b.disabled = true
+			return
 		b.text = "Spin for free" if Save.spin_free() else "Spin again for %d" % Catalog.SPIN_GEMS
 		b.icon = null if Save.spin_free() else load("res://assets/icons/i_gem.png")
 		b.expand_icon = true
@@ -683,9 +688,10 @@ func settings() -> void:
 		s.add(Kit.para(_saved(), 15, Kit.INK))
 		s.add(Kit.button("How to play", "violet", func() -> void: how(), 16))
 		s.add(Kit.button("Restore purchases", "violet", Store.restore, 16))
-		if Apple.here():
+		if Apple.games():
 			s.add(Kit.button("Game Center", "violet", Apple.show_games, 16))
 		s.add(Kit.button("Start over", "slot", func() -> void: start_over(), 16))
+		s.add(Kit.button("Privacy", "slot", func() -> void: privacy(), 16))
 		s.add(Kit.para("MergeWorks %s" % ProjectSettings.get_setting("application/config/version"), 13))
 		s.scroll.set_deferred("scroll_vertical", y)
 	draw.call(draw)
@@ -713,6 +719,25 @@ func how() -> void:
 		h.add_child(Kit.para(x[1], 16, Kit.INK))
 		s.add(h)
 	s.add(Kit.button("Got it", "gold", s.close))
+	_show(s)
+
+
+## The privacy policy, inside the game too: both stores ask for that. Keep it true to cloud.gd and store.gd.
+func privacy() -> void:
+	var s := Sheet.new("Privacy", true)
+	var android := OS.get_name() == "Android"
+	var t := PackedStringArray(["MergeWorks is made by CleanSpace Corporation. It shows no ads, and has no tracking and no analytics. It never asks for your name, email, location, contacts or photos."])
+	if android:
+		t.append("Your game is saved on your phone and isn't sent to us. If backup is on in your phone's settings, Android keeps a copy in your own Google account, which we can't see.")
+		t.append("Google Play handles purchases. The game only learns what was bought, so it can add it to your save. We never see your card.")
+		t.append("To delete everything, remove the game. A backup is deleted in your Google account.")
+	else:
+		t.append("Your game is saved on your device. A copy is kept online under a random player number, so your progress isn't lost. It holds your progress and what you bought, and is stored with Google Firebase.")
+		t.append("Apple handles purchases and Game Center. The game only learns what was bought. We never see your card.")
+	t.append("Questions, or something to delete: contact@cleanspace.com")
+	for x in t:
+		s.add(Kit.para(x, 16, Kit.INK))
+	s.add(Kit.button("Close", "gold", s.close))
 	_show(s)
 
 
