@@ -17,14 +17,16 @@ echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6 --force
 "$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 > "$out/emulator.log" 2>&1 &
 pid=$!
 trap '"$adb" emu kill >/dev/null 2>&1 || true' EXIT
-for i in $(seq 1 120); do
+for i in $(seq 1 200); do
   kill -0 $pid 2>/dev/null || { echo "The pretend phone stopped:"; tail -30 "$out/emulator.log"; exit 1; }
   [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-  [ "$i" = 120 ] && { echo "The pretend phone never finished starting:"; tail -30 "$out/emulator.log"; exit 1; }
+  [ "$i" = 200 ] && { echo "The pretend phone never finished starting:"; tail -30 "$out/emulator.log"; exit 1; }
   sleep 2
 done
 echo "phone started after $((i * 2)) seconds"
 "$adb" root > /dev/null; sleep 3; "$adb" wait-for-device
+"$adb" shell settings put secure immersive_mode_confirmations confirmed   # no "you're in full screen" note over the game
+"$adb" shell wm size 540x1200; "$adb" shell wm density 210                 # drawn without a graphics chip, so keep it small
 "$adb" install "$apk" | tail -1
 log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingClient|AndroidRuntime|FATAL|DEBUG  " "$out/logcat.txt" | cut -c1-240 | head -"${1:-60}"; }
 pic() { "$adb" exec-out screencap -p > "$out/$1.png"; python3 tools/android/look.py "$out/$1.png"; }
@@ -36,7 +38,8 @@ open() { "$adb" shell am start -W -n "$app/com.godot.game.GodotAppLauncher" | gr
 open
 for i in $(seq 1 40); do sleep 2; alive "starting"; [ "$(number v)" = 2 ] && break; done
 echo "first save after about $((i * 2)) seconds"; sleep 15
-pic 1-start; alive "the first minute"
+for i in $(seq 1 40); do pic 1-start > "$out/look.txt" && break; alive "waiting for the first picture"; [ "$i" = 40 ] && { cat "$out/look.txt"; echo "The screen stayed empty" >&2; log 100; exit 1; }; sleep 3; done
+sleep 20; pic 1-start; alive "the first minute"
 size=$("$adb" shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); echo "screen $size, merges so far $(number merges)"
 # Drag along every row until a merge has happened: the first table always holds one
 python3 tools/android/drag.py "$adb" "$size" "$app"
