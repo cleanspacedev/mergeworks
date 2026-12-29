@@ -28,7 +28,7 @@ echo "phone started after $((i * 2)) seconds"
 "$adb" shell settings put secure immersive_mode_confirmations confirmed   # no "you're in full screen" note over the game
 "$adb" shell wm size 540x1200; "$adb" shell wm density 210                 # drawn without a graphics chip, so keep it small
 "$adb" install "$apk" | tail -1
-log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingClient|AndroidRuntime|FATAL|DEBUG  " "$out/logcat.txt" | cut -c1-240 | head -"${1:-60}"; }
+log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingClient|E AndroidRuntime|FATAL|DEBUG  " "$out/logcat.txt" | cut -c1-240 | head -"${1:-60}"; }
 pic() { "$adb" exec-out screencap -p > "$out/$1.png"; python3 tools/android/look.py "$out/$1.png"; }
 save() { "$adb" shell cat "/data/data/$app/files/save.json" 2>/dev/null || true; }
 number() { save | python3 -c "import json,sys; t=sys.stdin.read(); print(json.loads(t).get('$1', 'none') if t else 'no save')"; }
@@ -41,15 +41,18 @@ echo "first save after about $((i * 2)) seconds"; sleep 15
 for i in $(seq 1 40); do pic 1-start > "$out/look.txt" && break; alive "waiting for the first picture"; [ "$i" = 40 ] && { cat "$out/look.txt"; echo "The screen stayed empty" >&2; log 100; exit 1; }; sleep 3; done
 sleep 20; pic 1-start; alive "the first minute"
 size=$("$adb" shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); echo "screen $size, merges so far $(number merges)"
-# Drag along every row until a merge has happened: the first table always holds one
-python3 tools/android/drag.py "$adb" "$size" "$app"
-echo "merges after dragging $(number merges)"; pic 2-played; alive "playing"
-[ "$(number merges)" -gt 0 ] || { echo "No drag merged anything" >&2; log 60; exit 1; }
+# The first table always holds a merge: make it
+python3 tools/android/touch.py "$adb" "$size" "$app"
+echo "merges after playing $(number merges)"; pic 2-played; alive "playing"
+[ "$(number merges)" -gt 0 ] || { echo "No touch merged anything" >&2; log 60; exit 1; }
+w=${size%x*} h=${size#*x}
+"$adb" shell input tap $((w * 745 / 1000)) $((h - w * 75 / 1080)); sleep 12; pic 3-shop; alive "opening the shop"
+"$adb" shell input keyevent BACK; sleep 8; pic 4-shop-closed; alive "Back with the shop open, which should only close the shop"
 "$adb" shell input keyevent BACK; sleep 5
 if "$adb" shell pidof "$app" > /dev/null; then echo "Back: still running"; else echo "Back: left the game"; fi
-before=$(number merges); open; sleep 25; pic 3-again; alive "coming back"
+before=$(number merges); open; sleep 25; pic 5-again; alive "coming back"
 [ "$(number merges)" = "$before" ] && echo "progress kept: $before merges"
-"$adb" shell input keyevent HOME; sleep 4; open; sleep 6; pic 4-from-home; alive "returning from the home screen"
+"$adb" shell input keyevent HOME; sleep 4; open; sleep 6; pic 6-from-home; alive "returning from the home screen"
 echo "--- Android's own backup"
 {
   "$adb" shell bmgr enable true
