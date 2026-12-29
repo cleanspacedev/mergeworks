@@ -148,7 +148,7 @@ workflows:
     environment: &android_environment
       java: 17
       vars:
-        CM_CLONE_DEPTH: 1
+        CM_CLONE_DEPTH: 20
         GODOT_CACHE: /Users/builder/godot-ci-android
     cache: &android_cache
       cache_paths:
