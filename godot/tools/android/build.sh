@@ -45,6 +45,13 @@ if [ ! -f "$cache/android_source.zip" ]; then
 fi
 "$godot" --version
 
+# The parts of the Android SDK this Godot builds with, when the machine doesn't have them yet
+if [ ! -d "$sdk/platforms/android-36" ] || [ ! -d "$sdk/build-tools/36.1.0" ]; then
+  manager=$(ls -d "$sdk"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+  "${manager:-sdkmanager}" --sdk_root="$sdk" --install "platforms;android-36" "build-tools;36.1.0" < /dev/null > "$work/sdk.log" 2>&1 || true
+  [ -d "$sdk/platforms/android-36" ] || { tr '\r' '\n' < "$work/sdk.log" | tail -20; echo "Android's own building parts are missing" >&2; exit 1; }
+fi
+
 # Godot looks for these two in its editor settings
 mkdir -p "$settings" "$data/export_templates/$version.stable"
 printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$sdk" > "$settings/editor_settings-$version.tres"
