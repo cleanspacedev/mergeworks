@@ -1,35 +1,61 @@
 #!/bin/bash
 # Starts a pretend phone (Linux with KVM), installs the test app and checks that it plays:
 #   bash tools/android/emulator.sh MergeWorks-test.apk folder-for-pictures
+# What it saw is told in words too (look.py), because the log is easier to reach than the pictures.
 set -euo pipefail
 apk=$1 out=$2
 sdk=${ANDROID_HOME:?}
 app=com.mergeworks.mergeworks.test
 adb=$sdk/platform-tools/adb
-image="system-images;android-34;google_apis;x86_64"
-mkdir -p "$out"
+image="system-images;android-${ANDROID_API:-34};google_apis;x86_64"
+export ANDROID_AVD_HOME=${RUNNER_TEMP:-/tmp}/avd
+mkdir -p "$out" "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 tools=$(ls -d "$sdk"/cmdline-tools/*/bin | tail -1)
 "$tools/sdkmanager" --install emulator "$image" < /dev/null > "$out/sdk.log" 2>&1 || { tail -20 "$out/sdk.log"; exit 1; }
-echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6 --force > /dev/null
-"$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > "$out/emulator.log" 2>&1 &
+echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6 --force > "$out/avd.log" 2>&1 || { cat "$out/avd.log"; exit 1; }
+"$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 > "$out/emulator.log" 2>&1 &
+pid=$!
 trap '"$adb" emu kill >/dev/null 2>&1 || true' EXIT
-timeout 300 "$adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
-"$adb" shell settings put global window_animation_scale 0
-"$adb" install "$apk"
-pic() { "$adb" exec-out screencap -p > "$out/$1.png"; echo "picture $1"; }
-alive() { "$adb" shell pidof "$app" > /dev/null || { echo "The game isn't running after: $1" >&2; "$adb" logcat -d > "$out/logcat.txt"; grep -E "godot|AndroidRuntime|DEBUG  |libc  " "$out/logcat.txt" | tail -80; exit 1; }; }
+for i in $(seq 1 120); do
+  kill -0 $pid 2>/dev/null || { echo "The pretend phone stopped:"; tail -30 "$out/emulator.log"; exit 1; }
+  [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+  [ "$i" = 120 ] && { echo "The pretend phone never finished starting:"; tail -30 "$out/emulator.log"; exit 1; }
+  sleep 2
+done
+echo "phone started after $((i * 2)) seconds"
+"$adb" root > /dev/null; sleep 3; "$adb" wait-for-device
+"$adb" install "$apk" | tail -1
+log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingClient|AndroidRuntime|FATAL|DEBUG  " "$out/logcat.txt" | cut -c1-240 | head -"${1:-60}"; }
+pic() { "$adb" exec-out screencap -p > "$out/$1.png"; python3 tools/android/look.py "$out/$1.png"; }
+save() { "$adb" shell cat "/data/data/$app/files/save.json" 2>/dev/null || true; }
+number() { save | python3 -c "import json,sys; t=sys.stdin.read(); print(json.loads(t).get('$1', 'none') if t else 'no save')"; }
+alive() { "$adb" shell pidof "$app" > /dev/null || { echo "The game isn't running after: $1" >&2; log 100; exit 1; }; }
+open() { "$adb" shell am start -W -n "$app/com.godot.game.GodotAppLauncher" | grep -E "Status|TotalTime|Error" || true; }
 "$adb" logcat -c
-"$adb" shell am start -W -n "$app/com.godot.game.GodotAppLauncher"
-for i in $(seq 1 30); do sleep 3; alive "starting"; "$adb" shell run-as "$app" ls files 2>/dev/null | grep -q save.json && break; "$adb" logcat -d | grep -q "godot.*OpenGL API\|godot.*Vulkan" && [ "$i" -gt 12 ] && break; done
-sleep 15; pic 1-start; alive "the first minute"
-size=$("$adb" shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*} h=${size#*x}; echo "screen $size"
-"$adb" shell input swipe $((w / 2)) $((h * 45 / 100)) $((w * 7 / 10)) $((h * 45 / 100)) 900; sleep 6; pic 2-drag; alive "a drag across the table"
+open
+for i in $(seq 1 40); do sleep 2; alive "starting"; [ "$(number v)" = 2 ] && break; done
+echo "first save after about $((i * 2)) seconds"; sleep 15
+pic 1-start; alive "the first minute"
+size=$("$adb" shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); echo "screen $size, merges so far $(number merges)"
+# Drag along every row until a merge has happened: the first table always holds one
+python3 tools/android/drag.py "$adb" "$size" "$app"
+echo "merges after dragging $(number merges)"; pic 2-played; alive "playing"
+[ "$(number merges)" -gt 0 ] || { echo "No drag merged anything" >&2; log 60; exit 1; }
 "$adb" shell input keyevent BACK; sleep 5
-if "$adb" shell pidof "$app" > /dev/null; then echo "Back didn't leave the game"; else echo "Back left the game, as it should"; fi
-"$adb" shell am start -W -n "$app/com.godot.game.GodotAppLauncher"; sleep 30; pic 3-again; alive "coming back"
-"$adb" shell input keyevent HOME; sleep 4; "$adb" shell am start -W -n "$app/com.godot.game.GodotAppLauncher"; sleep 8; pic 4-from-home; alive "returning from the home screen"
-"$adb" logcat -d > "$out/logcat.txt"
-echo "--- what the game said"
-grep -E " godot|MWAndroid|BillingClient|AndroidRuntime|FATAL" "$out/logcat.txt" | cut -c1-220 | head -120
+if "$adb" shell pidof "$app" > /dev/null; then echo "Back: still running"; else echo "Back: left the game"; fi
+before=$(number merges); open; sleep 25; pic 3-again; alive "coming back"
+[ "$(number merges)" = "$before" ] && echo "progress kept: $before merges"
+"$adb" shell input keyevent HOME; sleep 4; open; sleep 6; pic 4-from-home; alive "returning from the home screen"
+echo "--- Android's own backup"
+{
+  "$adb" shell bmgr enable true
+  "$adb" shell bmgr transport com.android.localtransport/.LocalTransport
+  "$adb" shell settings put secure backup_local_transport_parameters is_encrypted=true
+  "$adb" shell bmgr backupnow "$app" | tail -3
+  "$adb" shell pm clear "$app" > /dev/null; echo "after clearing: $(number merges)"
+  "$adb" shell bmgr restore 1 "$app" | tail -2; sleep 3
+  echo "after restoring: $(number merges)"
+} || true
+echo "--- what the game said"; log 90
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION|signal 11" "$out/logcat.txt"; then exit 1; fi

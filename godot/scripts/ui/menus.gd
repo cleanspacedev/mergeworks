@@ -734,6 +734,8 @@ func privacy() -> void:
 	else:
 		t.append("Your game is saved on your device. A copy is kept online under a random player number, so your progress isn't lost. It holds your progress and what you bought, and is stored with Google Firebase.")
 		t.append("Apple handles purchases and Game Center. The game only learns what was bought. We never see your card.")
+		if Cloud.uid != "":
+			t.append("Your player number: %s. Send it along if you want your online copy deleted." % Cloud.uid)
 	t.append("Questions, or something to delete: contact@cleanspace.com")
 	for x in t:
 		s.add(Kit.para(x, 16, Kit.INK))
