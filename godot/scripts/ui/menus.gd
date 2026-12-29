@@ -722,11 +722,12 @@ func how() -> void:
 	_show(s)
 
 
-## The privacy policy, inside the game too: both stores ask for that. Keep it true to cloud.gd and store.gd.
+## The privacy policy, inside the game too: both stores ask for that. Keep it true to cloud.gd and store.gd,
+## and the same as cleanspace.com/mergeworks-privacy (repo uClean, public-site). Each store has its own publisher.
 func privacy() -> void:
 	var s := Sheet.new("Privacy", true)
 	var android := OS.get_name() == "Android"
-	var t := PackedStringArray(["MergeWorks is made by CleanSpace Corporation. It shows no ads, and has no tracking and no analytics. It never asks for your name, email, location, contacts or photos."])
+	var t := PackedStringArray(["MergeWorks is made by %s. It shows no ads, and has no tracking and no analytics. It never asks for your name, email, location, contacts or photos." % ("Media Battles, Inc" if android else "CleanSpace Corporation")])
 	if android:
 		t.append("Your game is saved on your phone and isn't sent to us. If backup is on in your phone's settings, Android keeps a copy in your own Google account, which we can't see.")
 		t.append("Google Play handles purchases. The game only learns what was bought, so it can add it to your save. We never see your card.")
