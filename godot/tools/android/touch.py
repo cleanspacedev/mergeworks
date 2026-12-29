@@ -1,9 +1,9 @@
-"""Plays by touch on a pretend phone: reads the table from the save and merges the first three that match.   touch.py adb 1080x2400 app"""
+"""Plays by touch on a pretend phone: reads the table from the save and merges the first three that match.   touch.py adb 1080x2400 app [prepare]"""
 import json
 import subprocess
 import sys
 import time
-adb, size, app = sys.argv[1:]
+adb, size, app = sys.argv[1:4]
 w, h = map(int, size.split("x"))
 
 
@@ -15,7 +15,13 @@ def state():
     return json.loads(sh("cat", f"/data/data/{app}/files/save.json"))
 
 
-d = state(); b = d["board"]; print("table:", b)
+d = state(); b = d["board"]
+if len(sys.argv) > 4:                    # lay out a table whose first merge makes a tier 5 nobody has seen
+    d["board"] = [-1, 1, -1, 2, -1, 3] + [-1] * 6 + [-1, -1, 4, 4, 4, -1] + [-1] * 6 + [1, -1, 2, -1, 3, -1] + [-1] * 6
+    d["found"] = [1, 2, 3, 4]; d["highest"] = 4; d["tutorial"] = 99
+    subprocess.run([adb, "shell", f"cat > /data/data/{app}/files/save.json"], input=json.dumps(d), text=True, check=True)
+    sys.exit(0)
+print("table:", b)
 def near(i): return [j for j in range(36) if j != i and abs(i % 6 - j % 6) <= 1 and abs(i // 6 - j // 6) <= 1]
 groups = []
 for i in range(36):

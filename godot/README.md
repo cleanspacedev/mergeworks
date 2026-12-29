@@ -53,6 +53,7 @@ There was never a 1.0 for Android, so nothing is brought over. What differs from
     godot --headless --path . res://tests/unit.tscn -- rules        (also: save, store)
     python3 tests/mock_firebase.py 8899 tests/data/old_player.json  (then: unit.tscn -- cloud)
     godot --headless --path . res://tests/play.tscn -- 1 200        (plays by touch, then presses at random)
+    godot --headless --path . res://tests/back.tscn               (Android's Back button)
     godot --path . res://tests/shot.tscn -- /tmp/pic play shop      (pictures of the screens)
 
 On GitHub, `.github/workflows/android-check.yml` builds the Android version and plays it on a pretend phone.

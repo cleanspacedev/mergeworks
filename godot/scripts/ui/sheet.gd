@@ -11,6 +11,7 @@ var _dim := ColorRect.new()
 var _tall := false
 var _title: Label
 var can_close := true
+var _closing := false
 
 
 func _init(title: String, tall := false, pic := "") -> void:
@@ -92,12 +93,12 @@ func clear() -> void:
 
 
 func close() -> void:
-	if is_queued_for_deletion():
+	if _closing:
 		return
+	_closing = true
 	closed.emit()
 	panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED     # no second press while it fades
 	var t := create_tween()
 	t.tween_property(self, "modulate:a", 0.0, 0.1)
 	t.tween_callback(queue_free)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The dark part keeps taking touches until it's gone. Otherwise the tap that closes a window also presses the button behind it.

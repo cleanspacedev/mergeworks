@@ -28,7 +28,7 @@ echo "phone started after $((i * 2)) seconds"
 "$adb" shell settings put secure immersive_mode_confirmations confirmed   # no "you're in full screen" note over the game
 "$adb" shell wm size 540x1200; "$adb" shell wm density 210                 # drawn without a graphics chip, so keep it small
 "$adb" install "$apk" | tail -1
-log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingClient|E AndroidRuntime|FATAL|DEBUG  " "$out/logcat.txt" | cut -c1-240 | head -"${1:-60}"; }
+log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingClient: [^\tjT]|E AndroidRuntime|FATAL|DEBUG  " "$out/logcat.txt" | cut -c1-240 | head -"${1:-60}"; }
 pic() { "$adb" exec-out screencap -p > "$out/$1.png"; python3 tools/android/look.py "$out/$1.png"; }
 save() { "$adb" shell cat "/data/data/$app/files/save.json" 2>/dev/null || true; }
 number() { save | python3 -c "import json,sys; t=sys.stdin.read(); print(json.loads(t).get('$1', 'none') if t else 'no save')"; }
@@ -46,13 +46,19 @@ python3 tools/android/touch.py "$adb" "$size" "$app"
 echo "merges after playing $(number merges)"; pic 2-played; alive "playing"
 [ "$(number merges)" -gt 0 ] || { echo "No touch merged anything" >&2; log 60; exit 1; }
 w=${size%x*} h=${size#*x}
-"$adb" shell input tap $((w * 745 / 1000)) $((h - w * 75 / 1080)); sleep 12; pic 3-shop; alive "opening the shop"
+shop() { "$adb" shell input tap $((w * 745 / 1000)) $((h - w * 75 / 1080)); sleep 12; }
+shop; pic 3-shop; alive "opening the shop"
 "$adb" shell input keyevent BACK; sleep 8; pic 4-shop-closed; alive "Back with the shop open, which should only close the shop"
+# The same again from a table where the merge finds something new, so its window comes first
+"$adb" shell am force-stop "$app"; python3 tools/android/touch.py "$adb" "$size" "$app" prepare; open; sleep 25
+python3 tools/android/touch.py "$adb" "$size" "$app"; pic 5-new-relic; alive "a new relic"
+shop; pic 6-window-closed; shop; pic 7-shop; alive "the shop after a new relic"
+"$adb" shell input keyevent BACK; sleep 8; pic 8-shop-closed; alive "Back in the shop after a new relic"
 "$adb" shell input keyevent BACK; sleep 5
 if "$adb" shell pidof "$app" > /dev/null; then echo "Back: still running"; else echo "Back: left the game"; fi
-before=$(number merges); open; sleep 25; pic 5-again; alive "coming back"
+before=$(number merges); open; sleep 25; pic 9-again; alive "coming back"
 [ "$(number merges)" = "$before" ] && echo "progress kept: $before merges"
-"$adb" shell input keyevent HOME; sleep 4; open; sleep 6; pic 6-from-home; alive "returning from the home screen"
+"$adb" shell input keyevent HOME; sleep 4; open; sleep 6; pic 10-from-home; alive "returning from the home screen"
 echo "--- Android's own backup"
 {
   "$adb" shell bmgr enable true

@@ -25,6 +25,8 @@ var _hand_t := 0.0
 var _told := {}
 var _wide := false
 var _back_at := -1000
+var left := false                      # Back was pressed in the workshop
+var stay := false                      # tests go on after that
 
 
 func _ready() -> void:
@@ -730,7 +732,7 @@ func _notification(what: int) -> void:
 		var twice := t - _back_at < 350
 		_back_at = t
 		if twice:                                    # the same press, told again
-			pass
+			print("Back was told twice")
 		elif menus.is_open():
 			menus.close_top()
 		elif armed != "":
@@ -739,4 +741,6 @@ func _notification(what: int) -> void:
 			menus.recipe_intro()
 		else:
 			Save.flush()
-			get_tree().quit()
+			left = true
+			if not stay:
+				get_tree().quit()
