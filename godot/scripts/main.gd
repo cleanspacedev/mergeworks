@@ -24,6 +24,7 @@ var _hand: TextureRect
 var _hand_t := 0.0
 var _told := {}
 var _wide := false
+var _back_at := -1000
 
 
 func _ready() -> void:
@@ -725,7 +726,12 @@ func _notification(what: int) -> void:
 		if Save.check_in() and recipe and recipe.day != Save.today():
 			leave_recipe()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
-		if menus.is_open():                          # Android's back button: one step back, and out from the workshop
+		var t := Time.get_ticks_msec()               # Android's back button: one step back, and out from the workshop
+		var twice := t - _back_at < 350
+		_back_at = t
+		if twice:                                    # the same press, told again
+			pass
+		elif menus.is_open():
 			menus.close_top()
 		elif armed != "":
 			_disarm()

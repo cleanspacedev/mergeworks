@@ -32,7 +32,7 @@ log() { "$adb" logcat -d > "$out/logcat.txt"; grep -E " godot|MWAndroid|BillingC
 pic() { "$adb" exec-out screencap -p > "$out/$1.png"; python3 tools/android/look.py "$out/$1.png"; }
 save() { "$adb" shell cat "/data/data/$app/files/save.json" 2>/dev/null || true; }
 number() { save | python3 -c "import json,sys; t=sys.stdin.read(); print(json.loads(t).get('$1', 'none') if t else 'no save')"; }
-alive() { "$adb" shell pidof "$app" > /dev/null || { echo "The game isn't running after: $1" >&2; log 100; exit 1; }; }
+alive() { "$adb" shell pidof "$app" > /dev/null || { echo "The game isn't running after: $1" >&2; log 40; echo "--- why it stopped"; grep -iE "fatal signal|F DEBUG|tombstone|lowmemory|lmkd|(ActivityManager|ActivityTaskManager|WindowManager).*mergeworks|onBack|Force quit|onGodotForceQuit|OnBackInvoked" "$out/logcat.txt" | cut -c1-260 | tail -45; exit 1; }; }
 open() { "$adb" shell am start -W -n "$app/com.godot.game.GodotAppLauncher" | grep -E "Status|TotalTime|Error" || true; }
 "$adb" logcat -c
 open
