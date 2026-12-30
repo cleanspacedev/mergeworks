@@ -723,11 +723,11 @@ func how() -> void:
 
 
 ## The privacy policy, inside the game too: both stores ask for that. Keep it true to cloud.gd and store.gd,
-## and the same as cleanspace.com/mergeworks-privacy (repo uClean, public-site). Each store has its own publisher.
+## and the same as mediabattles.com/privacy/mergeworks, the address that both stores link to.
 func privacy() -> void:
 	var s := Sheet.new("Privacy", true)
 	var android := OS.get_name() == "Android"
-	var t := PackedStringArray(["MergeWorks is made by %s. It shows no ads, and has no tracking and no analytics. It never asks for your name, email, location, contacts or photos." % ("Media Battles, Inc" if android else "CleanSpace Corporation")])
+	var t := PackedStringArray(["MergeWorks is a Media Battles game, published by CleanSpace Corporation. It shows no ads, and has no tracking and no analytics. It never asks for your name, email, location, contacts or photos."])
 	if android:
 		t.append("Your game is saved on your phone and isn't sent to us. If backup is on in your phone's settings, Android keeps a copy in your own Google account, which we can't see.")
 		t.append("Google Play handles purchases. The game only learns what was bought, so it can add it to your save. We never see your card.")
@@ -737,6 +737,7 @@ func privacy() -> void:
 		t.append("Apple handles purchases and Game Center. The game only learns what was bought. We never see your card.")
 		if Cloud.uid != "":
 			t.append("Your player number: %s. Send it along if you want your online copy deleted." % Cloud.uid)
+	t.append("The full policy: mediabattles.com/privacy/mergeworks")
 	t.append("Questions, or something to delete: contact@cleanspace.com")
 	for x in t:
 		s.add(Kit.para(x, 16, Kit.INK))
