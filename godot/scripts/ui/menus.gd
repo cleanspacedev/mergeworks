@@ -724,6 +724,7 @@ func how() -> void:
 
 ## The privacy policy, inside the game too: both stores ask for that. Keep it true to cloud.gd and store.gd,
 ## and the same as mediabattles.com/privacy/mergeworks, the address that both stores link to.
+## The email address stands only there, so the two can't differ.
 func privacy() -> void:
 	var s := Sheet.new("Privacy", true)
 	var android := OS.get_name() == "Android"
@@ -737,8 +738,7 @@ func privacy() -> void:
 		t.append("Apple handles purchases and Game Center. The game only learns what was bought. We never see your card.")
 		if Cloud.uid != "":
 			t.append("Your player number: %s. Send it along if you want your online copy deleted." % Cloud.uid)
-	t.append("The full policy: mediabattles.com/privacy/mergeworks")
-	t.append("Questions, or something to delete: contact@cleanspace.com")
+	t.append("The full policy, and how to reach us: mediabattles.com/privacy/mergeworks")
 	for x in t:
 		s.add(Kit.para(x, 16, Kit.INK))
 	s.add(Kit.button("Close", "gold", s.close))
