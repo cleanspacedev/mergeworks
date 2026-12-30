@@ -47,12 +47,17 @@ echo "merges after playing $(number merges)"; pic 2-played; alive "playing"
 [ "$(number merges)" -gt 0 ] || { echo "No touch merged anything" >&2; log 60; exit 1; }
 w=${size%x*} h=${size#*x}
 shop() { "$adb" shell input tap $((w * 745 / 1000)) $((h - w * 75 / 1080)); sleep 12; }
-shop; pic 3-shop; alive "opening the shop"
+# A window about something new can come up over the table first, and then the tap only closes that
+open_shop() {
+  for i in 1 2 3; do shop; pic "$1" | tee "$out/shop.txt"; alive "opening the shop"; grep -qE "table squares 7[0-9]%, gold 0%" "$out/shop.txt" && return; done
+  echo "The shop didn't open" >&2; log 60; exit 1
+}
+open_shop 3-shop
 "$adb" shell input keyevent BACK; sleep 8; pic 4-shop-closed; alive "Back with the shop open, which should only close the shop"
 # The same again from a table where the merge finds something new, so its window comes first
 "$adb" shell am force-stop "$app"; python3 tools/android/touch.py "$adb" "$size" "$app" prepare; open; sleep 25
 python3 tools/android/touch.py "$adb" "$size" "$app"; pic 5-new-relic; alive "a new relic"
-shop; pic 6-window-closed; shop; pic 7-shop; alive "the shop after a new relic"
+shop; pic 6-window-closed; open_shop 7-shop
 "$adb" shell input keyevent BACK; sleep 8; pic 8-shop-closed; alive "Back in the shop after a new relic"
 "$adb" shell input keyevent BACK; sleep 5
 if "$adb" shell pidof "$app" > /dev/null; then echo "Back: still running"; else echo "Back: left the game"; fi
